@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IsoBot Academy: Code Efficiency Edition</title>
+    <style>
+        :root {
+            --bg-color: #2d2d2d; --panel-bg: #1e1e1e; --text-color: #e0e0e0;
+            --accent: #4caf50; --secondary: #2196f3; --gold: #ffd700;
+        }
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg-color); color: var(--text-color); display: flex; height: 100vh; overflow: hidden; }
+        
+        /* TITLE SCREEN */
+        #title-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(18, 18, 18, 0.98); z-index: 2000;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .menu-content {
+            max-width: 600px; background: #252526; padding: 40px;
+            border-radius: 15px; border: 2px solid var(--accent); text-align: center;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+        }
+        .rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; text-align: left; margin: 20px 0; }
+        .rule-item h3 { color: var(--gold); margin-bottom: 5px; font-size: 1rem; }
+        .rule-item p { font-size: 0.85rem; color: #bbb; margin: 0; }
+        #start-game-btn {
+            background: var(--accent); color: white; border: none; padding: 15px 40px;
+            font-size: 1.2rem; border-radius: 8px; cursor: pointer; margin-top: 20px;
+            font-weight: bold; transition: transform 0.2s;
+        }
+        #start-game-btn:hover { transform: scale(1.05); }
+
+        /* GAME UI */
+        #editor-panel { width: 400px; background: var(--panel-bg); display: flex; flex-direction: column; border-right: 1px solid #444; z-index: 10; }
+        .panel-header { padding: 20px; background: #252526; border-bottom: 1px solid #333; }
+        
+        .stars-row { display: flex; gap: 5px; margin-top: 5px; font-size: 1.2rem; color: #444; }
+        .star-active { color: var(--gold); text-shadow: 0 0 5px rgba(255, 215, 0, 0.5); }
+        
+        #code-editor { flex: 1; background: #121212; color: #f8f8f2; border: none; padding: 15px; font-family: 'Consolas', monospace; resize: none; outline: none; font-size: 14px; line-height: 1.5; }
+        
+        .reference { padding: 15px; background: #1a1a1a; font-size: 0.85rem; border-top: 1px solid #333; overflow-y: auto; max-height: 200px; }
+        .ref-item { margin-bottom: 6px; color: #aaa; }
+        code { background: #333; padding: 2px 5px; color: #ff9; border-radius: 3px; font-family: monospace; font-weight: bold; margin-right: 5px; }
+
+        .controls { padding: 15px; display: flex; gap: 10px; background: #252526; }
+        button { padding: 10px; border-radius: 4px; cursor: pointer; font-weight: bold; flex: 1; border: none; transition: 0.2s; }
+        button:hover { filter: brightness(110%); }
+        #run-btn { background: var(--accent); color: white; }
+        #reset-btn { background: #d32f2f; color: white; }
+        
+        #game-container { flex: 1; position: relative; background: #111; display: flex; justify-content: center; align-items: center; }
+        
+        #message-overlay, #final-screen { 
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+            background: rgba(0, 0, 0, 0.95); padding: 40px; border-radius: 15px; text-align: center; 
+            border: 2px solid var(--accent); display: none; z-index: 100; min-width: 350px;
+        }
+        /* Buttons inside overlay */
+        .overlay-btn-group { display: flex; gap: 10px; margin-top: 20px; }
+        .overlay-btn { flex: 1; padding: 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; color: white; }
+    </style>
+</head>
+<body>
+
+    <div id="title-screen">
+        <div class="menu-content">
+            <h1 style="color:var(--accent); margin-bottom: 5px;">IsoBot Academy</h1>
+            <p style="color:#888; margin-top:0;">Logic & Looping Challenge</p>
+            
+            <div class="rules-grid">
+                <div class="rule-item">
+                    <h3>⭐ The Mission</h3>
+                    <p>Guide the robot to the <strong>Green Tile</strong>.</p>
+                </div>
+                <div class="rule-item">
+                    <h3>⭐ The Collection</h3>
+                    <p>Pick up the <strong>Golden Star</strong> on the map.</p>
+                </div>
+                <div class="rule-item">
+                    <h3>⭐ Efficiency</h3>
+                    <p>Beat the <strong>Par</strong> by writing fewer <strong>Lines of Code</strong>.</p>
+                </div>
+                <div class="rule-item">
+                    <h3>⚠️ The Void</h3>
+                    <p>Don't fall off the path!</p>
+                </div>
+            </div>
+            
+            <button id="start-game-btn">INITIALIZE SYSTEMS</button>
+        </div>
+    </div>
+
+    <div id="editor-panel">
+        <div class="panel-header">
+            <div style="display:flex; justify-content:space-between; align-items:center">
+                <h2 id="level-title" style="margin:0">Level 1</h2>
+                <div id="total-score" style="font-weight:bold; color:var(--gold)">Total: 0 ⭐</div>
+            </div>
+            <div id="level-desc" style="font-size:0.9rem; color:#aaa; margin:5px 0"></div>
+            
+            <div class="stars-row">
+                <span id="s-win" title="Reach Goal">★</span>
+                <span id="s-col" title="Collect Map Star">★</span>
+                <span id="s-par" title="Beat Par Score">★</span>
+                <span id="level-par-display" style="font-size:0.8rem; margin-left:auto; color:#888; padding-top:4px;"></span>
+            </div>
+        </div>
+
+        <textarea id="code-editor" spellcheck="false" placeholder="// Type commands here..."></textarea>
+        
+        <div class="reference">
+            <div style="margin-bottom:8px; font-weight:bold; color:#fff">Available Commands:</div>
+            <div id="command-list"></div>
+        </div>
+        
+        <div class="controls">
+            <button id="run-btn">Run Code</button>
+            <button id="reset-btn">Reset</button>
+	    <button id="fullscreen-btn" style="background:#555; color:white;">⛶ Full Screen</button>
+        </div>
+    </div>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="message-overlay">
+            <h2 id="msg-title">Level Clear!</h2>
+            <div id="star-anim" style="font-size:3rem; color:var(--gold); margin:10px 0;">☆☆☆</div>
+            <p id="msg-stats" style="color:#ccc; line-height:1.5"></p>
+            
+            <div class="overlay-btn-group">
+                <button class="overlay-btn" id="retry-level-btn" style="background:#444;">Retry Level</button>
+                <button class="overlay-btn" id="next-level-btn" style="background:var(--accent);">Next Level</button>
+            </div>
+        </div>
+
+        <div id="final-screen">
+            <h1 style="color:var(--gold)">ACADEMY GRADUATED!</h1>
+            <p>You have completed the IsoBot curriculum.</p>
+            <div id="final-stars" style="font-size:3rem; color:var(--gold); margin:20px 0"></div>
+            <h3 id="rank-text" style="color:var(--secondary)"></h3>
+            <button onclick="localStorage.clear(); location.reload()" style="background:#d32f2f; color:white; padding:10px; margin-top:20px; border:none; cursor:pointer; border-radius:5px;">Reset All Progress</button>
+        </div>
+    </div>
+
+<script>
+// --- CONFIGURATION ---
+const TILE_WIDTH = 60; const TILE_HEIGHT = 30; const SPEED = 400;
+let currentIdx = 0; let robot = { x: 0, y: 0, dir: 0 };
+let isRunning = false; let starPickedUp = false; let platformTick = 0;
+let currentLineCount = 0; 
+let progress = {}; 
+
+const CMD_INFO = {
+    'move': '<code>move</code> Walk 1 tile forward',
+    'left': '<code>left</code> Turn 90° Left',
+    'right': '<code>right</code> Turn 90° Right',
+    'jump': '<code>jump</code> Leap over 1 tile',
+    'repeat': '<code>repeat N { }</code> Loop commands N times'
+};
+
+const LEVELS = [
+    { 
+        name: "Level 1: The Basics", desc: "Reach the Green Goal. Be efficient!", par: 4, 
+        allowed: ['move'], start: {x:0, y:2, dir:0}, 
+        layout: [[2,2,2,2,2],[2,2,2,2,2],[1,6,1,1,3],[2,2,2,2,2]] 
+    },
+    { 
+        name: "Level 2: Turning", desc: "Use 'left' and 'right' to navigate.", par: 5, 
+        allowed: ['move','left','right'], start: {x:1, y:1, dir:0}, 
+        layout: [[2,2,2,2,2],[2,1,1,2,2],[2,6,1,1,3],[2,2,2,2,2]] 
+    },
+    { 
+        name: "Level 3: The Long Road", desc: "Use 'repeat' to reduce line count!", par: 3, 
+        allowed: ['move','repeat'], start: {x:1, y:1, dir:0}, 
+        layout: [[2,2,2,2,2,2,2,2,2,2],[2,1,1,1,1,1,1,1,6,3],[2,2,2,2,2,2,2,2,2,2]] 
+    },
+    { 
+        name: "Level 4: The Gap", desc: "Jump over the hole!", par: 3, 
+        allowed: ['move','left','right','jump'], start: {x:1, y:1, dir:1}, 
+        layout: [[2,2,2,2,2],[2,1,0,1,3],[2,2,0,6,2],[2,2,2,2,2]] 
+    },
+    { 
+        name: "Level 5: Moving Platform", desc: "Wait for the blue platform to appear!", par: 5, 
+        allowed: ['move','left','right','jump','repeat'], start: {x:0, y:1, dir:0}, 
+        layout: [[2,2,2,2,2,2,2],[1,7,1,6,1,1,3],[2,2,2,2,2,2,2]] 
+    }
+    , // <--- Don't forget this comma to separate Level 5 from Level 6!
+
+    { 
+        name: "Level 6: The Zig Zag", desc: "A repetitive pattern. Perfect for a loop!", par: 5, 
+        allowed: ['move','left','right','repeat'], start: {x:1, y:6, dir:0}, 
+        layout: [
+            [2,2,2,2,2,2,3],
+            [2,2,2,2,2,1,1],
+            [2,2,2,2,1,1,2],
+            [2,2,2,1,1,2,2],
+            [2,2,1,1,2,2,2],
+            [2,1,1,2,2,2,2],
+            [2,1,2,2,2,2,2] // Start at bottom left
+        ]
+    },
+    { 
+        name: "Level 7: Island Hopping", desc: "Don't get your feet wet. Jump the gaps!", par: 4, 
+        allowed: ['move','jump','repeat'], start: {x:0, y:2, dir:0}, 
+        layout: [
+            [2,2,2,2,2,2,2,2,2],
+            [2,2,2,2,2,2,2,2,2],
+            [1,0,1,0,1,0,6,0,3], // Straight line of islands
+            [2,2,2,2,2,2,2,2,2]
+        ] 
+    },
+    { 
+        name: "Level 8: The Perimeter", desc: "Walk the square. Can you nest a loop inside a loop?", par: 5, 
+        allowed: ['move','left','repeat'], start: {x:1, y:1, dir:0}, 
+        layout: [
+            [2,2,2,2,2,2,2],
+            [2,1,1,1,1,1,2],
+            [2,1,2,2,2,1,2],
+            [2,1,2,6,2,1,2], // Star in the middle (unreachable? No, visual only if you don't go in)
+            [2,1,2,2,2,3,2], // Goal is on the perimeter loop
+            [2,1,1,1,1,1,2],
+            [2,2,2,2,2,2,2]
+        ] 
+    },
+    { 
+        name: "Level 9: The Fork", desc: "Left for speed, Right for gold. You choose.", par: 4, 
+        allowed: ['move','left','right','repeat'], start: {x:1, y:5, dir:0}, 
+        layout: [
+            [2,2,2,3,2,2,2],
+            [2,1,1,1,1,1,2], // Long way with Star
+            [2,1,2,1,2,6,2],
+            [2,1,2,1,2,1,2],
+            [2,1,2,1,2,1,2],
+            [2,1,1,0,1,1,2]  // Start point at split
+        ] 
+    },
+    { 
+        name: "Level 10: The Spiral", desc: "Dizzy yet? Loops are your best friend here.", par: 6, 
+        allowed: ['move','left','repeat'], start: {x:0, y:0, dir:0}, 
+        layout: [
+            [1,1,1,1,1,1],
+            [2,2,2,2,2,1],
+            [1,1,1,6,2,1],
+            [1,2,3,2,2,1],
+            [1,2,2,2,2,1],
+            [1,1,1,1,1,1]
+        ] 
+    },
+    { 
+        name: "Level 11: Broken Bridge", desc: "Wait for the platform, then Jump!", par: 6, 
+        allowed: ['move','jump','repeat'], start: {x:0, y:2, dir:0}, 
+        layout: [
+            [2,2,2,2,2,2,2,2],
+            [2,2,2,2,2,2,2,2],
+            [1,1,0,7,0,1,6,3], // Gap -> Moving Platform -> Gap
+            [2,2,2,2,2,2,2,2]
+        ] 
+    },
+    { 
+        name: "Level 12: Snake Pit", desc: "Tight turns. Watch your step.", par: 8, 
+        allowed: ['move','left','right','repeat'], start: {x:0, y:0, dir:0}, 
+        layout: [
+            [1,1,2,1,1,2,3],
+            [2,1,2,1,2,1,2],
+            [2,1,1,1,2,1,1],
+            [2,2,2,2,2,2,6] // Star is tucked away
+        ] 
+    },
+    { 
+        name: "Level 13: The Backtrack", desc: "Go get the star, turn around, then finish.", par: 10, 
+        allowed: ['move','left','right','repeat'], start: {x:2, y:2, dir:0}, 
+        layout: [
+            [2,2,3,2,2],
+            [2,2,1,2,2],
+            [6,1,1,1,1], // Star is to the Left, Goal is Up
+            [2,2,1,2,2],
+            [2,2,2,2,2]
+        ] 
+    },
+    { 
+        name: "Level 14: The Grid", desc: "Open space. Optimized pathing required.", par: 6, 
+        allowed: ['move','left','right','repeat'], start: {x:1, y:4, dir:0}, 
+        layout: [
+            [2,2,2,2,2,3],
+            [2,1,1,1,1,1],
+            [2,1,6,1,1,1],
+            [2,1,1,1,1,1],
+            [2,1,1,2,2,2]
+        ] 
+    },
+    { 
+        name: "Level 15: Grandmaster", desc: "The final exam. Combine everything.", par: 12, 
+        allowed: ['move','left','right','jump','repeat'], start: {x:1, y:1, dir:0}, 
+        layout: [
+            [2,2,2,2,2,2,2,2,2],
+            [2,1,1,1,0,7,1,3,2], // Top path
+            [2,1,2,2,2,2,2,2,2],
+            [2,1,0,1,1,6,1,1,2], // Bottom path
+            [2,2,2,2,2,2,2,2,2]
+        ] 
+    }
+];
+
+const savedData = localStorage.getItem('isobot_v14_data');
+if(savedData) progress = JSON.parse(savedData);
+
+const canvas = document.getElementById('gameCanvas'); const ctx = canvas.getContext('2d');
+function toScreen(x, y, z=0) { 
+    return { x: (x - y) * TILE_WIDTH + canvas.width/2, y: (x + y) * TILE_HEIGHT + canvas.height/3 - (z * TILE_HEIGHT) }; 
+}
+
+function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const layout = LEVELS[currentIdx].layout;
+    
+    for(let y=0; y<layout.length; y++) {
+        for(let x=0; x<layout[y].length; x++) {
+            let type = layout[y][x];
+            if(type === 7 && (platformTick % 2 !== 0)) continue; 
+
+            if(type === 0 || type === undefined) continue;
+            
+            let cTop = type===2?'#555': type===3?'#4caf50': type===7?'#2196f3': '#888';
+            let cRight = type===2?'#333': type===3?'#388e3c': type===7?'#1976d2': '#666';
+            let cLeft = type===2?'#222': type===3?'#2e7d32': type===7?'#1565c0': '#444'; 
+            
+            let z = type===2?1:0; 
+            let height = type===2?40:10;
+            let p = [toScreen(x,y,z), toScreen(x+1,y,z), toScreen(x+1,y+1,z), toScreen(x,y+1,z)];
+
+            ctx.fillStyle = cTop; ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y); 
+            p.forEach(v=>ctx.lineTo(v.x,v.y)); ctx.fill(); ctx.stroke();
+
+            ctx.fillStyle = cRight; ctx.beginPath();
+            ctx.moveTo(p[1].x, p[1].y); ctx.lineTo(p[2].x, p[2].y);
+            ctx.lineTo(p[2].x, p[2].y + height); ctx.lineTo(p[1].x, p[1].y + height);
+            ctx.fill(); ctx.stroke();
+
+            ctx.fillStyle = cLeft; ctx.beginPath();
+            ctx.moveTo(p[3].x, p[3].y); ctx.lineTo(p[2].x, p[2].y);
+            ctx.lineTo(p[2].x, p[2].y + height); ctx.lineTo(p[3].x, p[3].y + height);
+            ctx.fill(); ctx.stroke();
+            
+            if(type===6 && !starPickedUp) {
+                let s = toScreen(x+0.5, y+0.5, 0.2); 
+                ctx.fillStyle="gold"; ctx.beginPath();
+                for(let i=0;i<10;i++){ let r=i%2?5:12; ctx.lineTo(s.x+r*Math.cos(i*Math.PI/5-Math.PI/2), s.y+r*Math.sin(i*Math.PI/5-Math.PI/2)); }
+                ctx.fill(); ctx.stroke();
+            }
+        }
+    }
+    
+    let rp = toScreen(robot.x+0.5, robot.y+0.5, 0.4); ctx.save(); ctx.translate(rp.x, rp.y);
+    let rots = [Math.PI/6, 5*Math.PI/6, -5*Math.PI/6, -Math.PI/6]; 
+    ctx.rotate(rots[robot.dir]);
+    ctx.fillStyle="#ffc107"; ctx.strokeStyle="#000"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(20,0); ctx.lineTo(-12,12); ctx.lineTo(-6,0); ctx.lineTo(-12,-12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle="black"; ctx.fillRect(8,-3,5,6); 
+    ctx.restore();
+}
+
+function runGame() {
+    if(isRunning) return; 
+    starPickedUp = false; platformTick = 0; robot = { ...LEVELS[currentIdx].start };
+    document.getElementById('message-overlay').style.display = 'none';
+
+    let rawText = document.getElementById('code-editor').value;
+    let lines = rawText.split('\n').map(l=>l.trim()).filter(l=>l && !l.startsWith('//'));
+    
+    currentLineCount = rawText.split('\n').filter(l => l.trim().length > 0 && !l.trim().startsWith('//')).length;
+
+    let tokens = []; lines.forEach(l=>{
+        if(l.match(/^repeat\s+(\d+)\s*\{/)) tokens.push({type:'REP', count:parseInt(l.match(/\d+/)[0])});
+        else if(l==='}') tokens.push({type:'END'}); else tokens.push({type:'CMD', val:l});
+    });
+    
+    let tIdx = 0;
+    function compile() {
+        let q = []; while(tIdx < tokens.length) {
+            let t = tokens[tIdx++];
+            if(t.type==='CMD') q.push(t.val);
+            else if(t.type==='REP'){ let s=compile(); for(let k=0;k<t.count;k++) q.push(...s); }
+            else if(t.type==='END') return q;
+        } return q;
+    }
+    
+    let cmds = compile(); if(!cmds.length) return;
+    
+    isRunning = true; let step = 0;
+    
+    let gameInterval = setInterval(() => {
+        if(step >= cmds.length) { clearInterval(gameInterval); isRunning=false; return; }
+        let c = cmds[step++]; platformTick++;
+        
+        if(c==='move' || c==='jump') {
+            let d = c==='jump'?2:1;
+            robot.x += (robot.dir===0?d:robot.dir===2?-d:0);
+            robot.y += (robot.dir===1?d:robot.dir===3?-d:0);
+        } else if(c==='right') robot.dir=(robot.dir+1)%4;
+        else if(c==='left') robot.dir=(robot.dir+3)%4;
+        
+        draw();
+        
+        let tile = LEVELS[currentIdx].layout[robot.y]?.[robot.x];
+        if(tile === 7 && platformTick % 2 !== 0) tile = 0; 
+        if(tile === undefined || tile === 0) { fail("Fell into the void!"); clearInterval(gameInterval); return; }
+        if(tile === 2) { fail("Hit a wall!"); clearInterval(gameInterval); return; }
+        
+        if(tile === 6) starPickedUp = true;
+        if(tile === 3) { clearInterval(gameInterval); completeLevel(); }
+    }, SPEED);
+}
+
+function fail(msg) {
+    isRunning = false; alert(msg); resetVis();
+}
+
+function completeLevel() {
+    isRunning = false;
+    let par = LEVELS[currentIdx].par;
+    let p = progress[currentIdx] || { win: false, col: false, par: false };
+    
+    let newWin = true;
+    let newCol = p.col || starPickedUp; 
+    let newPar = p.par || (currentLineCount <= par); 
+    
+    progress[currentIdx] = { win: newWin, col: newCol, par: newPar };
+    localStorage.setItem('isobot_v14_data', JSON.stringify(progress));
+    
+    updateUI();
+    document.getElementById('message-overlay').style.display = 'block';
+    
+    let starHtml = '';
+    starHtml += `<span style="color:${newWin?'gold':'#333'}">★</span>`;
+    starHtml += `<span style="color:${newCol?'gold':'#333'}">★</span>`;
+    starHtml += `<span style="color:${newPar?'gold':'#333'}">★</span>`;
+    
+    document.getElementById('star-anim').innerHTML = starHtml;
+    document.getElementById('msg-stats').innerHTML = 
+        `Lines of Code: ${currentLineCount} (Par: ${par})<br>
+        Map Star Found: ${starPickedUp ? "YES" : "NO"}<br>`;
+}
+
+function updateUI() {
+    let p = progress[currentIdx] || { win: false, col: false, par: false };
+    document.getElementById('s-win').className = p.win ? 'star-active' : '';
+    document.getElementById('s-col').className = p.col ? 'star-active' : '';
+    document.getElementById('s-par').className = p.par ? 'star-active' : '';
+    
+    document.getElementById('level-title').innerText = LEVELS[currentIdx].name;
+    document.getElementById('level-desc').innerText = LEVELS[currentIdx].desc;
+    document.getElementById('level-par-display').innerText = `Par: ${LEVELS[currentIdx].par} Lines`;
+    
+    let total = 0;
+    Object.values(progress).forEach(obj => { if(obj.win) total++; if(obj.col) total++; if(obj.par) total++; });
+    document.getElementById('total-score').innerText = `⭐ ${total}`;
+}
+
+function resetVis() {
+    starPickedUp = false; platformTick = 0; robot = { ...LEVELS[currentIdx].start };
+    
+    let list = document.getElementById('command-list');
+    list.innerHTML = '';
+    LEVELS[currentIdx].allowed.forEach(cmd => {
+        let div = document.createElement('div');
+        div.className = 'ref-item';
+        div.innerHTML = CMD_INFO[cmd] || `<code>${cmd}</code>`;
+        list.appendChild(div);
+    });
+
+    updateUI(); draw();
+}
+
+// Initial Events
+document.getElementById('start-game-btn').onclick = () => {
+    document.getElementById('title-screen').style.display = 'none';
+};
+document.getElementById('run-btn').onclick = runGame;
+document.getElementById('reset-btn').onclick = resetVis;
+
+document.getElementById('next-level-btn').onclick = () => {
+    if(currentIdx < LEVELS.length - 1) { 
+        currentIdx++; 
+        document.getElementById('code-editor').value=''; 
+        document.getElementById('message-overlay').style.display = 'none';
+        resetVis(); 
+    } else {
+        document.getElementById('message-overlay').style.display = 'none';
+        document.getElementById('final-screen').style.display = 'block';
+        let total = 0; Object.values(progress).forEach(obj => { if(obj.win) total++; if(obj.col) total++; if(obj.par) total++; });
+        document.getElementById('final-stars').innerText = '⭐ ' + total;
+        let max = LEVELS.length * 3;
+        document.getElementById('rank-text').innerText = total >= max - 3 ? "RANK: GRANDMASTER" : "RANK: PROGRAMMER";
+    }
+};
+
+// NEW: Retry Button Logic
+document.getElementById('retry-level-btn').onclick = () => {
+    document.getElementById('message-overlay').style.display = 'none';
+    resetVis();
+    // Intentionally do NOT clear the code editor, so they can edit it
+};
+
+// --- FULL SCREEN LOGIC ---
+const fsBtn = document.getElementById('fullscreen-btn');
+
+fsBtn.onclick = () => {
+    if (!document.fullscreenElement) {
+        // Enter Full Screen
+        document.documentElement.requestFullscreen().catch(err => {
+            console.log(`Error attempting to enable full-screen mode: ${err.message}`);
+        });
+    } else {
+        // Exit Full Screen
+        if (document.exitFullscreen) {
+            document.exitFullscreen();
+        }
+    }
+};
+
+// Listen for fullscreen changes to update the button text automatically
+document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) {
+        fsBtn.innerHTML = "✖ Exit Full";
+        fsBtn.style.background = "#888"; // Optional visual cue
+    } else {
+        fsBtn.innerHTML = "⛶ Full Screen";
+        fsBtn.style.background = "#555";
+    }
+    // Force a redraw of the canvas to ensure it scales correctly
+    canvas.width = canvas.parentElement.offsetWidth; 
+    canvas.height = canvas.parentElement.offsetHeight; 
+    draw(); 
+});
+
+window.onload = () => { 
+    canvas.width = canvas.parentElement.offsetWidth; 
+    canvas.height = canvas.parentElement.offsetHeight; 
+    resetVis(); 
+};
+window.onresize = () => { canvas.width = canvas.parentElement.offsetWidth; canvas.height = canvas.parentElement.offsetHeight; draw(); };
+</script>
+</body>
+</html>
